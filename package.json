@@ -4,7 +4,11 @@
   "description": "Gapless, concurrency-safe invoice and receipt numbers for Indian GST: April-March reset, 16-character rule, voids that keep their number, and an audit log. SQLite, zero dependencies.",
   "type": "module",
   "main": "./src/index.js",
-  "exports": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    "types": "./src/index.d.ts",
+    "default": "./src/index.js"
+  },
   "bin": { "invoice-seq": "bin/invoice-seq.js" },
   "files": ["src", "bin"],
   "engines": { "node": ">=24" },
