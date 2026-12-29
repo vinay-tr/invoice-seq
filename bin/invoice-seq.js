@@ -10,8 +10,8 @@ const HELP = `invoice-seq - gapless invoice numbers for Indian GST
   invoice-seq next SERIES [--ref ID] [--date YYYY-MM-DD] [--allow-backdate]
   invoice-seq void NUMBER --reason TEXT
   invoice-seq show NUMBER
-  invoice-seq list [--series NAME] [--fy 2026-27] [--status issued|void]
-  invoice-seq report --from YYYY-MM-DD --to YYYY-MM-DD
+  invoice-seq list [--series NAME] [--fy 2026-27] [--status issued|void] [--csv]
+  invoice-seq report --from YYYY-MM-DD --to YYYY-MM-DD [--csv]
   invoice-seq audit
   invoice-seq verify
   invoice-seq check NUMBER
@@ -21,6 +21,7 @@ Format tokens: {FY} 2026-27   {FY2} 26-27   {FY4} 2627   {SEQ} 7   {SEQ:4} 0007
   --db FILE     database file (default: $INVOICE_SEQ_DB, then ./invoice-seq.db)
   --actor NAME  name for the audit log (default: your login name)
   --json        machine-readable output
+  --csv         spreadsheet output for list and report (not with --json)
 
 Exit codes: 0 ok, 1 refused or failed, 2 wrong usage`;
 
@@ -73,18 +74,20 @@ const COMMANDS = {
     },
   },
   list: {
-    options: { series: text, fy: text, status: text },
+    options: { series: text, fy: text, status: text, csv: flag },
     run(seq, _, options) {
       const docs = seq.list(options);
-      return [docs, table(docs, ['number', 'date', 'status', 'ref', 'voidReason'])];
+      const columns = ['number', 'date', 'status', 'ref', 'voidReason'];
+      return [docs, options.csv ? csv(docs, columns) : table(docs, columns)];
     },
   },
   report: {
-    options: { from: text, to: text },
-    run(seq, _, { from, to }) {
+    options: { from: text, to: text, csv: flag },
+    run(seq, _, { from, to, csv: asCsv }) {
       if (!from || !to) throw new UsageError('report needs --from and --to');
       const runs = seq.report(from, to);
-      return [runs, table(runs, ['series', 'from', 'to', 'total', 'cancelled', 'net'])];
+      const columns = ['series', 'from', 'to', 'total', 'cancelled', 'net'];
+      return [runs, asCsv ? csv(runs, columns) : table(runs, columns)];
     },
   },
   audit: {
@@ -115,6 +118,17 @@ const COMMANDS = {
     },
   },
 };
+
+function csv(rows, columns) {
+  const cell = (column, value) => {
+    let text = String(value ?? '');
+    // ref and voidReason are free text a caller typed: keep a spreadsheet
+    // from running a leading =, +, - or @ as a formula.
+    if ((column === 'ref' || column === 'voidReason') && /^[=+\-@]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return [columns.join(','), ...rows.map((row) => columns.map((c) => cell(c, row[c])).join(','))].join('\n');
+}
 
 function table(rows, columns) {
   if (rows.length === 0) return '(none)';
@@ -151,6 +165,7 @@ function main(argv) {
     throw new UsageError(error.message);
   }
   const { values, positionals } = parsed;
+  if (values.json && values.csv) throw new UsageError('use --json or --csv, not both');
   const wanted = command.args ?? [];
   if (positionals.length !== wanted.length) {
     throw new UsageError(`Usage: invoice-seq ${[name, ...wanted].join(' ')}`);

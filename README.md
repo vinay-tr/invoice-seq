@@ -57,7 +57,7 @@ The book is saved in `./invoice-seq.db`. Choose another place with `--db FILE` o
 number=$(node bin/invoice-seq.js next INV --ref "order-$ORDER_ID")
 ```
 
-Every command also takes `--json`.
+Every command also takes `--json`. `list` and `report` also take `--csv`, with the same columns as the table, for opening in a spreadsheet.
 
 ### 2. Save the number and the invoice together, in Node
 

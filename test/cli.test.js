@@ -37,6 +37,25 @@ test('the README walkthrough', (t) => {
   assert.match(verify.out, /^OK: 3 numbers, no gaps, 5 audit rows match/);
 });
 
+test('--csv on list and report, quoting and formula guard included', (t) => {
+  const run = cli(tempDb(t));
+  assert.equal(run('series', 'add', 'INV', 'INV/{FY}/{SEQ:4}').status, 0);
+  run('next', 'INV', '--date', '2026-04-01', '--ref', '=order-1');
+  run('next', 'INV', '--date', '2026-04-02');
+  run('void', 'INV/2026-27/0001', '--reason', 'wrong, "customer"');
+  run('void', 'INV/2026-27/0002', '--reason', '=SUM(A1:A2)');
+  const list = run('list', '--csv');
+  assert.equal(list.status, 0);
+  assert.deepEqual(list.out.split('\n'), [
+    'number,date,status,ref,voidReason',
+    `INV/2026-27/0001,2026-04-01,void,'=order-1,"wrong, ""customer"""`,
+    `INV/2026-27/0002,2026-04-02,void,,'=SUM(A1:A2)`,
+  ]);
+  const report = run('report', '--from', '2026-04-01', '--to', '2026-04-30', '--csv');
+  assert.equal(report.out, 'series,from,to,total,cancelled,net\nINV,INV/2026-27/0001,INV/2026-27/0002,2,2,0');
+  assert.equal(run('list', '--csv', '--json').status, 2);
+});
+
 test('a mistyped database path is an error, not a fresh book starting at 1', (t) => {
   const file = tempDb(t);
   const result = cli(file)('next', 'INV');
