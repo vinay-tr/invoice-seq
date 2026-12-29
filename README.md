@@ -59,6 +59,8 @@ number=$(node bin/invoice-seq.js next INV --ref "order-$ORDER_ID")
 
 Every command also takes `--json`.
 
+Run the [Python example](examples/save-with-cli.py) with `python3 examples/save-with-cli.py`. It saves one invoice as JSON and voids the number for an abandoned order. The database and invoice are in a temporary directory that is removed on exit.
+
 ### 2. Save the number and the invoice together, in Node
 
 If your invoices are in SQLite too, give invoice-seq your connection. The callback runs in the same transaction as the number, so if your insert fails the number is released.
